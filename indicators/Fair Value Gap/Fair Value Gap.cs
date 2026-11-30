@@ -4,7 +4,7 @@ using cAlgo.API.Internals;
 namespace cAlgo
 {
     /// <summary>
-    /// Main Indicator: Orchestrates FVG detection
+    /// Main Indicator: Orchestrates FVG detection using MVC pattern
     /// Multi-Timeframe: Detects on selected TF, displays on current TF
     /// </summary>
     [Indicator(IsOverlay = true, TimeZone = TimeZones.UTC, AccessRights = AccessRights.None)]
