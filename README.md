@@ -11,28 +11,27 @@ All indicators are provided as-is and intended for learning, experimentation, an
 ## Available Indicators
 
 ### Structure / Levels
-- [Fair Value Gap](https://ctrader.com/products/2554)  
-- [Pivot Points](https://ctrader.com/products/2529)
-- [Round Numbers](https://ctrader.com/products/2528)
+- [Fair Value Gap](https://github.com/dadi156/calgo/blob/main/algos/Fair%20Value%20Gap.algo)  
+- [Pivot Points](https://github.com/dadi156/calgo/tree/main/indicators/Pivot%20Points)
+- [Round Numbers](https://github.com/dadi156/calgo/tree/main/indicators/Round%20Numbers)
 
 ### Volume
-- [Volume Activity Profiler](https://ctrader.com/products/2990)
-- [Volume Profile](https://ctrader.com/products/3245)
-- [Volume Spread Analysis](https://ctrader.com/products/2996)
-- [VWAP](https://ctrader.com/products/2524)
+- [Volume Activity Profiler](https://github.com/dadi156/calgo/tree/main/indicators/Volume%20Activity%20Profiler)
+- [Volume Profile](https://github.com/dadi156/calgo/tree/main/indicators/Volume%20Profile)
+- [Volume Spread Analysis](https://github.com/dadi156/calgo/tree/main/indicators/Volume%20Spread%20Analysis)
+- [VWAP](https://github.com/dadi156/calgo/blob/main/algos/VWAP.algo)
 
 ### Moving Averages
-- [Instantaneous Trendline](https://ctrader.com/products/2929)
+- [Instantaneous Trendline](https://github.com/dadi156/calgo/tree/main/indicators/Instantaneous%20Trendline)
 
 ### Volatility
-- [Initial Balance](https://ctrader.com/products/2707)
+- [Initial Balance](https://github.com/dadi156/calgo/tree/main/indicators/Initial%20Balance)
 
 ### Oscillators / Filters
-- [Waddah Attar Explosion](https://ctrader.com/products/3133)
+- [Waddah Attar Explosion](https://github.com/dadi156/calgo/tree/main/indicators/Waddah%20Attar%20Explosion)
 
 ### Custom & Tools
-- [Chart Tools](https://ctrader.com/products/3986)
-- [Custom Timeframes](https://ctrader.com/products/2708)
+- [Chart Tools](https://github.com/dadi156/calgo/blob/main/algos/Chart%20Tools.algo)
 
 ---
 
