@@ -4,8 +4,9 @@
 # Except .gitignore itself
 !.gitignore
 
-# Except .cs files
+# Except .cs and .algo files
 !*.cs
+!*.algo
 
 # Ignore files in subdirectories except .cs files
 !*/
