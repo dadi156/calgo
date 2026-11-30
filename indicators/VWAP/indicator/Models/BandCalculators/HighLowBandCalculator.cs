@@ -16,8 +16,8 @@ namespace cAlgo.Indicators
         private double _currentPeriodHigh;
         private double _currentPeriodLow;
         
-        public HighLowBandCalculator(Bars bars, VwapResetPeriod resetPeriod, DateTime? anchorPoint = null)
-            : base(bars, resetPeriod, anchorPoint)
+        public HighLowBandCalculator(Bars bars, PeriodResolver resolver, VwapResetPeriod resetPeriod, DateTime? anchorPoint = null)
+            : base(bars, resolver, resetPeriod, anchorPoint)
         {
             // Initialize with default values
             _highLowBandWidth = 0;

@@ -12,12 +12,27 @@ namespace cAlgo.Indicators
         /// </summary>
         private void UpdateSessionConfiguration()
         {
-            int asianHour = AsianSessionHour;
-            int londonHour = LondonSessionHour;
-            int nyHour = NewYorkSessionHour;
+            // Session ranges are platform local time; the resolver converts them to UTC
+            _periodResolver.UpdateSessionRanges(
+                AsianSessionRange,
+                LondonSessionRange,
+                NewYorkSessionRange,
+                Application.UserTimeOffset);
+        }
 
-            // Update the PeriodUtility with the current session configuration
-            PeriodUtility.UpdateSessionHours(asianHour, londonHour, nyHour, TimezoneOffset);
+        /// <summary>
+        /// Show an error when the selected session range is invalid (Daily reset is used instead)
+        /// </summary>
+        private void ValidateSessionRange()
+        {
+            if (_periodResolver.HasInvalidSessionRange)
+            {
+                ShowError("VWAP Error: Invalid session range.\nExpected: hh:mm - hh:mm\nUsing Daily reset");
+            }
+            else
+            {
+                ClearError();
+            }
         }
 
         /// <summary>
@@ -33,204 +48,73 @@ namespace cAlgo.Indicators
                 ResetPeriod == VwapResetPeriod.LondonSession ||
                 ResetPeriod == VwapResetPeriod.NewYorkSession)
             {
-                // Get the session hour based on type
-                int sessionHour;
                 string sessionName;
 
                 switch (ResetPeriod)
                 {
                     case VwapResetPeriod.AsianSession:
-                        sessionHour = AsianSessionHour;
                         sessionName = "Asian";
                         break;
                     case VwapResetPeriod.LondonSession:
-                        sessionHour = LondonSessionHour;
                         sessionName = "London";
                         break;
                     case VwapResetPeriod.NewYorkSession:
-                        sessionHour = NewYorkSessionHour;
                         sessionName = "New York";
                         break;
                     default:
-                        sessionHour = 0;
                         sessionName = "Unknown";
                         break;
                 }
 
-                // Format the message
-                string infoText = $"{sessionName} Session VWAP\nStart Time: {sessionHour:D2}:00";
-
-                // Update the display
-                _sessionInfoText.Text = infoText;
+                int startHour;
+                int durationHours;
+                if (_periodResolver.EffectivePeriod != ResetPeriod ||
+                    !_periodResolver.TryGetSessionRange(ResetPeriod, out startHour, out durationHours))
+                {
+                    _sessionInfoText.Text = $"{sessionName} Session VWAP unavailable\nUsing {_periodResolver.EffectivePeriod} reset";
+                }
+                else
+                {
+                    int endHour = (startHour + durationHours) % 24;
+                    _sessionInfoText.Text = $"{sessionName} Session VWAP\n{startHour:D2}:00 - {endHour:D2}:00";
+                }
+            }
+            // Handle draggable anchors
+            else if (ResetPeriod == VwapResetPeriod.AnchorPoint && _anchorStart.HasValue)
+            {
+                DateTime from = _anchorStart.Value + Application.UserTimeOffset;
+                string text = $"Anchored VWAP\nFrom {from:dd/MM HH:mm}";
+                if (_anchorEnd.HasValue)
+                {
+                    DateTime to = _anchorEnd.Value + Application.UserTimeOffset;
+                    text += $"\nTo {to:dd/MM HH:mm}";
+                }
+                _sessionInfoText.Text = text;
             }
             // Handle hourly periods
-            else if (ResetPeriod == VwapResetPeriod.OneHour ||
-                ResetPeriod == VwapResetPeriod.TwoHour ||
-                ResetPeriod == VwapResetPeriod.ThreeHour ||
-                ResetPeriod == VwapResetPeriod.FourHour ||
-                ResetPeriod == VwapResetPeriod.SixHour ||
-                ResetPeriod == VwapResetPeriod.EightHour ||
-                ResetPeriod == VwapResetPeriod.TwelveHour)
+            else if (ResetPeriod == VwapResetPeriod.Hour1 ||
+                ResetPeriod == VwapResetPeriod.Hour2 ||
+                ResetPeriod == VwapResetPeriod.Hour3 ||
+                ResetPeriod == VwapResetPeriod.Hour4 ||
+                ResetPeriod == VwapResetPeriod.Hour6 ||
+                ResetPeriod == VwapResetPeriod.Hour8 ||
+                ResetPeriod == VwapResetPeriod.Hour12)
             {
                 string periodName;
-                string resetInfo;
 
                 switch (ResetPeriod)
                 {
-                    case VwapResetPeriod.OneHour:
-                        periodName = "1-Hour";
-                        resetInfo = "Reset every hour";
-                        break;
-                    case VwapResetPeriod.TwoHour:
-                        periodName = "2-Hour";
-                        // Show times with timezone adjustment
-                        if (TimezoneOffset != 0)
-                        {
-                            int[] hours = { 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22 };
-                            string[] adjustedHours = new string[hours.Length];
-                            for (int i = 0; i < hours.Length; i++)
-                            {
-                                int adjusted = (hours[i] + TimezoneOffset) % 24;
-                                if (adjusted < 0) adjusted += 24;
-                                adjustedHours[i] = $"{adjusted:D2}:00";
-                            }
-
-                            // Create first line with first 6 hours
-                            string firstLine = $"{adjustedHours[0]}, {adjustedHours[1]}, {adjustedHours[2]}, {adjustedHours[3]}, {adjustedHours[4]}, {adjustedHours[5]}";
-                            // Create second line with remaining 6 hours
-                            string secondLine = $"{adjustedHours[6]}, {adjustedHours[7]}, {adjustedHours[8]}, {adjustedHours[9]}, {adjustedHours[10]}, {adjustedHours[11]}";
-
-                            resetInfo = $"Reset at: {firstLine},\n{secondLine}";
-                        }
-                        else
-                        {
-                            resetInfo = "Reset at: 00:00, 02:00, 04:00, 06:00, 08:00, 10:00,\n12:00, 14:00, 16:00, 18:00, 20:00, 22:00";
-                        }
-                        break;
-                    case VwapResetPeriod.ThreeHour:
-                        periodName = "3-Hour";
-                        // Show times with timezone adjustment
-                        if (TimezoneOffset != 0)
-                        {
-                            int[] hours = { 0, 3, 6, 9, 12, 15, 18, 21 };
-                            string[] adjustedHours = new string[hours.Length];
-                            for (int i = 0; i < hours.Length; i++)
-                            {
-                                int adjusted = (hours[i] + TimezoneOffset) % 24;
-                                if (adjusted < 0) adjusted += 24;
-                                adjustedHours[i] = $"{adjusted:D2}:00";
-                            }
-
-                            // Create first line with first 4 hours
-                            string firstLine = $"{adjustedHours[0]}, {adjustedHours[1]}, {adjustedHours[2]}, {adjustedHours[3]}";
-                            // Create second line with remaining 4 hours
-                            string secondLine = $"{adjustedHours[4]}, {adjustedHours[5]}, {adjustedHours[6]}, {adjustedHours[7]}";
-
-                            resetInfo = $"Reset at: {firstLine},\n{secondLine}";
-                        }
-                        else
-                        {
-                            resetInfo = "Reset at: 00:00, 03:00, 06:00, 09:00,\n12:00, 15:00, 18:00, 21:00";
-                        }
-                        break;
-                    case VwapResetPeriod.FourHour:
-                        periodName = "4-Hour";
-                        // Show times with timezone adjustment
-                        if (TimezoneOffset != 0)
-                        {
-                            int[] hours = { 0, 4, 8, 12, 16, 20 };
-                            string[] adjustedHours = new string[hours.Length];
-                            for (int i = 0; i < hours.Length; i++)
-                            {
-                                int adjusted = (hours[i] + TimezoneOffset) % 24;
-                                if (adjusted < 0) adjusted += 24;
-                                adjustedHours[i] = $"{adjusted:D2}:00";
-                            }
-                            resetInfo = $"Reset at: {adjustedHours[0]}, {adjustedHours[1]}, {adjustedHours[2]},\n{adjustedHours[3]}, {adjustedHours[4]}, {adjustedHours[5]}";
-                        }
-                        else
-                        {
-                            resetInfo = "Reset at: 00:00, 04:00, 08:00,\n12:00, 16:00, 20:00";
-                        }
-                        break;
-                    case VwapResetPeriod.SixHour:
-                        periodName = "6-Hour";
-                        // Show times with timezone adjustment
-                        if (TimezoneOffset != 0)
-                        {
-                            int[] hours = { 0, 6, 12, 18 };
-                            string[] adjustedHours = new string[hours.Length];
-                            for (int i = 0; i < hours.Length; i++)
-                            {
-                                int adjusted = (hours[i] + TimezoneOffset) % 24;
-                                if (adjusted < 0) adjusted += 24;
-                                adjustedHours[i] = $"{adjusted:D2}:00";
-                            }
-                            resetInfo = $"Reset at: {adjustedHours[0]}, {adjustedHours[1]}, {adjustedHours[2]}, {adjustedHours[3]}";
-                        }
-                        else
-                        {
-                            resetInfo = "Reset at: 00:00, 06:00, 12:00, 18:00";
-                        }
-                        break;
-                    case VwapResetPeriod.EightHour:
-                        periodName = "8-Hour";
-                        // Show times with timezone adjustment
-                        if (TimezoneOffset != 0)
-                        {
-                            int[] hours = { 0, 8, 16 };
-                            string[] adjustedHours = new string[hours.Length];
-                            for (int i = 0; i < hours.Length; i++)
-                            {
-                                int adjusted = (hours[i] + TimezoneOffset) % 24;
-                                if (adjusted < 0) adjusted += 24;
-                                adjustedHours[i] = $"{adjusted:D2}:00";
-                            }
-                            resetInfo = $"Reset at: {adjustedHours[0]}, {adjustedHours[1]}, {adjustedHours[2]}";
-                        }
-                        else
-                        {
-                            resetInfo = "Reset at: 00:00, 08:00, 16:00";
-                        }
-                        break;
-                    case VwapResetPeriod.TwelveHour:
-                        periodName = "12-Hour";
-                        // Show times with timezone adjustment
-                        if (TimezoneOffset != 0)
-                        {
-                            int[] hours = { 0, 12 };
-                            string[] adjustedHours = new string[hours.Length];
-                            for (int i = 0; i < hours.Length; i++)
-                            {
-                                int adjusted = (hours[i] + TimezoneOffset) % 24;
-                                if (adjusted < 0) adjusted += 24;
-                                adjustedHours[i] = $"{adjusted:D2}:00";
-                            }
-                            resetInfo = $"Reset at: {adjustedHours[0]}, {adjustedHours[1]}";
-                        }
-                        else
-                        {
-                            resetInfo = "Reset at: 00:00, 12:00";
-                        }
-                        break;
-                    default:
-                        periodName = "Hourly";
-                        resetInfo = "";
-                        break;
+                    case VwapResetPeriod.Hour1: periodName = "1-Hour"; break;
+                    case VwapResetPeriod.Hour2: periodName = "2-Hour"; break;
+                    case VwapResetPeriod.Hour3: periodName = "3-Hour"; break;
+                    case VwapResetPeriod.Hour4: periodName = "4-Hour"; break;
+                    case VwapResetPeriod.Hour6: periodName = "6-Hour"; break;
+                    case VwapResetPeriod.Hour8: periodName = "8-Hour"; break;
+                    case VwapResetPeriod.Hour12: periodName = "12-Hour"; break;
+                    default: periodName = "Hourly"; break;
                 }
 
-                // Apply timezone info for hourly periods
-                if (TimezoneOffset != 0)
-                {
-                    string tzSign = TimezoneOffset > 0 ? "+" : "";
-                    resetInfo += $"\n(UTC{tzSign}{TimezoneOffset})";
-                }
-
-                // Format the message
-                string infoText = $"{periodName} VWAP\n{resetInfo}";
-
-                // Update the display
-                _sessionInfoText.Text = infoText;
+                _sessionInfoText.Text = $"{periodName} VWAP\nResets on broker {periodName} bars";
             }
         }
 
@@ -256,66 +140,123 @@ namespace cAlgo.Indicators
             }
         }
 
+        private bool IsAnchorMode => ResetPeriod == VwapResetPeriod.AnchorPoint;
+        private bool IsDual => AnchorMode == AnchorMode.Dual;
+
         /// <summary>
-        /// Parse anchor point from combined date and time string
+        /// Start of the previous broker day (default start icon position in Dual mode)
         /// </summary>
-        private DateTime? ParseAnchorDateTime(string dateTimeStr)
+        private DateTime? GetYesterdayStartTime()
         {
             try
             {
-                // Clear any previous error message
-                ClearError();
-
-                // Split the combined string into date and time parts
-                string[] parts = dateTimeStr.Trim().Split(' ');
-                if (parts.Length != 2)
-                {
-                    ShowError("VWAP Error: Invalid anchor datetime format.\nExpected: dd/mm/yyyy hh:mm");
-                    return null;
-                }
-
-                string dateStr = parts[0];
-                string timeStr = parts[1];
-
-                // Parse the dd/mm/yyyy format
-                string[] dateParts = dateStr.Split('/');
-                if (dateParts.Length != 3)
-                {
-                    ShowError("VWAP Error: Invalid date format.\nExpected: dd/mm/yyyy");
-                    return null;
-                }
-
-                // Parse the hh:mm format
-                string[] timeParts = timeStr.Split(':');
-                if (timeParts.Length != 2)
-                {
-                    ShowError("VWAP Error: Invalid time format.\nExpected: hh:mm");
-                    return null;
-                }
-
-                int day = int.Parse(dateParts[0]);
-                int month = int.Parse(dateParts[1]);
-                int year = int.Parse(dateParts[2]);
-                int hour = int.Parse(timeParts[0]);
-                int minute = int.Parse(timeParts[1]);
-
-                DateTime parsedDateTime = new DateTime(year, month, day, hour, minute, 0);
-
-                // Validate the date is not in the future
-                if (parsedDateTime > DateTime.Now)
-                {
-                    ShowError("VWAP Error: Anchor datetime cannot be in the future");
-                    return null;
-                }
-
-                return parsedDateTime;
+                Bars daily = MarketData.GetBars(TimeFrame.Daily, SymbolName);
+                if (daily.Count >= 2)
+                    return daily.OpenTimes[daily.Count - 2];
             }
-            catch (Exception ex)
+            catch { }
+
+            return null;
+        }
+
+        private void InitializeAnchorIcons()
+        {
+            Func<Color> color = () => VwapLine.LineOutput.Color;
+            Func<int, double> snap = i => Source[i];
+
+            if (IsDual)
             {
-                ShowError($"VWAP Error: {ex.Message}.\nExpected format: dd/mm/yyyy hh:mm");
-                return null;
+                _anchorIconManager = null;
+                _dualAnchorManager = new DualAnchorIconManager(Chart, Bars, Tag, color, snap);
+                _dualAnchorManager.AnchorsChanged += OnDualAnchorsChanged;
+
+                var range = _dualAnchorManager.Initialize(ANCHOR_DEFAULT_BAR_OFFSET, GetYesterdayStartTime());
+                _anchorStart = Bars.OpenTimes[range.startIndex];
+                _anchorEnd = Bars.OpenTimes[range.endIndex];
+            }
+            else
+            {
+                _dualAnchorManager = null;
+                _anchorIconManager = new AnchorIconManager(Chart, Bars, Tag, color, snap);
+                _anchorIconManager.AnchorChanged += OnAnchorChanged;
+
+                int index = _anchorIconManager.Initialize(ANCHOR_DEFAULT_BAR_OFFSET);
+                _anchorStart = Bars.OpenTimes[index];
+                _anchorEnd = null;
             }
         }
+
+        private void StartAnchorPolling()
+        {
+            _pollTimer?.Dispose();
+            _pollTimer = new System.Threading.Timer(
+                _ =>
+                {
+                    try
+                    {
+                        BeginInvokeOnMainThread(() =>
+                        {
+                            if (IsDual)
+                            {
+                                _dualAnchorManager?.CheckPositionChanged();
+                                _dualAnchorManager?.RefreshColor();
+                            }
+                            else
+                            {
+                                _anchorIconManager?.CheckPositionChanged();
+                                _anchorIconManager?.RefreshColor();
+                            }
+                        });
+                    }
+                    catch { _pollTimer?.Dispose(); }
+                },
+                null,
+                0,
+                ANCHOR_POLL_INTERVAL_MS);
+        }
+
+        private void OnAnchorChanged(int newIndex)
+        {
+            ApplyAnchors(Bars.OpenTimes[newIndex], null);
+        }
+
+        private void OnDualAnchorsChanged(int startIndex, int endIndex)
+        {
+            ApplyAnchors(Bars.OpenTimes[startIndex], Bars.OpenTimes[endIndex]);
+        }
+
+        private void ApplyAnchors(DateTime start, DateTime? end)
+        {
+            if (_controller == null)
+                return;
+
+            _anchorStart = start;
+            _anchorEnd = end;
+
+            _controller.UpdateConfiguration(
+                ResetPeriod,
+                BandType,
+                PivotDepth,
+                IsUpperBandVisible,
+                IsLowerBandVisible,
+                start,
+                end);
+            _controller.ForceFullRecalculation();
+
+            UpdateSessionInfoDisplay();
+        }
+
+        /// <summary>
+        /// True when the upper band should be visible (Default or UpperBand)
+        /// </summary>
+        private bool IsUpperBandVisible =>
+            BandVisibility == BandVisibility.Default || BandVisibility == BandVisibility.UpperBand;
+
+        /// <summary>
+        /// True when the lower band should be visible (Default or LowerBand)
+        /// </summary>
+        private bool IsLowerBandVisible =>
+            BandVisibility == BandVisibility.Default || BandVisibility == BandVisibility.LowerBand;
 
         #endregion
     }

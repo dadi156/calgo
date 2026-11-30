@@ -64,14 +64,11 @@ namespace cAlgo.Indicators
             if (resetPeriod == VwapResetPeriod.Daily)
                 return currentTime.Date != periodStartTime.Date;
 
-            if (resetPeriod == VwapResetPeriod.Monthly)
+            if (resetPeriod == VwapResetPeriod.Month1)
                 return currentTime.Month != periodStartTime.Month || currentTime.Year != periodStartTime.Year;
 
-            if (resetPeriod == VwapResetPeriod.Yearly)
+            if (resetPeriod == VwapResetPeriod.Year1)
                 return currentTime.Year != periodStartTime.Year;
-
-            if (resetPeriod == VwapResetPeriod.Never)
-                return false;
 
             // For more complex cases, use caching
             string cacheKey = $"{currentTime.Ticks}_{periodStartTime.Ticks}_{resetPeriod}_{(anchorPoint.HasValue ? anchorPoint.Value.Ticks : 0)}_{_asianSessionHour}_{_londonSessionHour}_{_newYorkSessionHour}_{_timezoneOffset}";
@@ -120,13 +117,13 @@ namespace cAlgo.Indicators
                     int periodWeek = GetCachedISOWeekNumber(periodStartTime);
                     return currentWeek != periodWeek || currentTime.Year != periodStartTime.Year;
 
-                case VwapResetPeriod.Monthly:
+                case VwapResetPeriod.Month1:
                     return currentTime.Month != periodStartTime.Month || currentTime.Year != periodStartTime.Year;
 
-                case VwapResetPeriod.Yearly:
+                case VwapResetPeriod.Year1:
                     return currentTime.Year != periodStartTime.Year;
 
-                case VwapResetPeriod.OneHour:
+                case VwapResetPeriod.Hour1:
                     // Convert times to timezone-adjusted times
                     DateTime current1HAdjustedTime = currentTime.AddHours(_timezoneOffset);
                     DateTime period1HAdjustedTime = periodStartTime.AddHours(_timezoneOffset);
@@ -135,7 +132,7 @@ namespace cAlgo.Indicators
                     return current1HAdjustedTime.Date != period1HAdjustedTime.Date ||
                            current1HAdjustedTime.Hour != period1HAdjustedTime.Hour;
 
-                case VwapResetPeriod.TwoHour:
+                case VwapResetPeriod.Hour2:
                     // Convert times to timezone-adjusted times
                     DateTime current2HAdjustedTime = currentTime.AddHours(_timezoneOffset);
                     DateTime period2HAdjustedTime = periodStartTime.AddHours(_timezoneOffset);
@@ -148,7 +145,7 @@ namespace cAlgo.Indicators
                     return current2HAdjustedTime.Date != period2HAdjustedTime.Date ||
                            current2HAdjustedGroup != period2HAdjustedGroup;
 
-                case VwapResetPeriod.ThreeHour:
+                case VwapResetPeriod.Hour3:
                     // Convert times to timezone-adjusted times
                     DateTime current3HAdjustedTime = currentTime.AddHours(_timezoneOffset);
                     DateTime period3HAdjustedTime = periodStartTime.AddHours(_timezoneOffset);
@@ -161,7 +158,7 @@ namespace cAlgo.Indicators
                     return current3HAdjustedTime.Date != period3HAdjustedTime.Date ||
                            current3HAdjustedGroup != period3HAdjustedGroup;
 
-                case VwapResetPeriod.FourHour:
+                case VwapResetPeriod.Hour4:
                     // Convert times to timezone-adjusted times
                     DateTime current4HAdjustedTime = currentTime.AddHours(_timezoneOffset);
                     DateTime period4HAdjustedTime = periodStartTime.AddHours(_timezoneOffset);
@@ -174,7 +171,7 @@ namespace cAlgo.Indicators
                     return current4HAdjustedTime.Date != period4HAdjustedTime.Date ||
                            current4HAdjustedGroup != period4HAdjustedGroup;
 
-                case VwapResetPeriod.SixHour:
+                case VwapResetPeriod.Hour6:
                     // Convert times to timezone-adjusted times
                     DateTime current6HAdjustedTime = currentTime.AddHours(_timezoneOffset);
                     DateTime period6HAdjustedTime = periodStartTime.AddHours(_timezoneOffset);
@@ -187,7 +184,7 @@ namespace cAlgo.Indicators
                     return current6HAdjustedTime.Date != period6HAdjustedTime.Date ||
                            current6HAdjustedGroup != period6HAdjustedGroup;
 
-                case VwapResetPeriod.EightHour:
+                case VwapResetPeriod.Hour8:
                     // Convert times to timezone-adjusted times
                     DateTime currentAdjustedTime = currentTime.AddHours(_timezoneOffset);
                     DateTime periodAdjustedTime = periodStartTime.AddHours(_timezoneOffset);
@@ -200,7 +197,7 @@ namespace cAlgo.Indicators
                     return currentAdjustedTime.Date != periodAdjustedTime.Date ||
                            currentAdjustedGroup != periodAdjustedGroup;
 
-                case VwapResetPeriod.TwelveHour:
+                case VwapResetPeriod.Hour12:
                     // Convert times to timezone-adjusted times
                     DateTime current12HAdjustedTime = currentTime.AddHours(_timezoneOffset);
                     DateTime period12HAdjustedTime = periodStartTime.AddHours(_timezoneOffset);
@@ -240,9 +237,6 @@ namespace cAlgo.Indicators
                     // Reset if we've reached the anchor point but haven't reset yet
                     return currentTime >= anchorPoint.Value && periodStartTime < anchorPoint.Value;
 
-                case VwapResetPeriod.Never:
-                    return false;
-
                 default:
                     return false;
             }
@@ -258,10 +252,10 @@ namespace cAlgo.Indicators
             if (resetPeriod == VwapResetPeriod.Daily)
                 return time.Date;
 
-            if (resetPeriod == VwapResetPeriod.Monthly)
+            if (resetPeriod == VwapResetPeriod.Month1)
                 return new DateTime(time.Year, time.Month, 1);
 
-            if (resetPeriod == VwapResetPeriod.Yearly)
+            if (resetPeriod == VwapResetPeriod.Year1)
                 return new DateTime(time.Year, 1, 1);
 
             // For more complex cases, use caching
@@ -304,13 +298,13 @@ namespace cAlgo.Indicators
                     int daysToSubtract = dayOfWeek == 0 ? 6 : dayOfWeek - 1; // Sunday is 0, so handle specially
                     return time.Date.AddDays(-daysToSubtract);
 
-                case VwapResetPeriod.Monthly:
+                case VwapResetPeriod.Month1:
                     return new DateTime(time.Year, time.Month, 1);
 
-                case VwapResetPeriod.Yearly:
+                case VwapResetPeriod.Year1:
                     return new DateTime(time.Year, 1, 1);
 
-                case VwapResetPeriod.OneHour:
+                case VwapResetPeriod.Hour1:
                     // Convert local time to timezone-adjusted time
                     DateTime adjusted1HTime = time.AddHours(_timezoneOffset);
 
@@ -326,7 +320,7 @@ namespace cAlgo.Indicators
                     // Convert back to local timezone
                     return adjusted1HPeriodStart.AddHours(-_timezoneOffset);
 
-                case VwapResetPeriod.TwoHour:
+                case VwapResetPeriod.Hour2:
                     // Convert local time to timezone-adjusted time
                     DateTime adjusted2HTime = time.AddHours(_timezoneOffset);
 
@@ -346,7 +340,7 @@ namespace cAlgo.Indicators
                     // Convert back to local timezone
                     return adjusted2HPeriodStart.AddHours(-_timezoneOffset);
 
-                case VwapResetPeriod.ThreeHour:
+                case VwapResetPeriod.Hour3:
                     // Convert local time to timezone-adjusted time
                     DateTime adjusted3HTime = time.AddHours(_timezoneOffset);
 
@@ -366,7 +360,7 @@ namespace cAlgo.Indicators
                     // Convert back to local timezone
                     return adjusted3HPeriodStart.AddHours(-_timezoneOffset);
 
-                case VwapResetPeriod.FourHour:
+                case VwapResetPeriod.Hour4:
                     // Convert local time to timezone-adjusted time
                     DateTime adjusted4HTime = time.AddHours(_timezoneOffset);
 
@@ -386,7 +380,7 @@ namespace cAlgo.Indicators
                     // Convert back to local timezone
                     return adjusted4HPeriodStart.AddHours(-_timezoneOffset);
 
-                case VwapResetPeriod.SixHour:
+                case VwapResetPeriod.Hour6:
                     // Convert local time to timezone-adjusted time
                     DateTime adjusted6HTime = time.AddHours(_timezoneOffset);
 
@@ -406,7 +400,7 @@ namespace cAlgo.Indicators
                     // Convert back to local timezone
                     return adjusted6HPeriodStart.AddHours(-_timezoneOffset);
 
-                case VwapResetPeriod.EightHour:
+                case VwapResetPeriod.Hour8:
                     // Convert local time to timezone-adjusted time
                     DateTime adjustedTime = time.AddHours(_timezoneOffset);
 
@@ -426,7 +420,7 @@ namespace cAlgo.Indicators
                     // Convert back to local timezone
                     return adjustedPeriodStart.AddHours(-_timezoneOffset);
 
-                case VwapResetPeriod.TwelveHour:
+                case VwapResetPeriod.Hour12:
                     // Convert local time to timezone-adjusted time
                     DateTime adjusted12HTime = time.AddHours(_timezoneOffset);
 
@@ -469,9 +463,6 @@ namespace cAlgo.Indicators
                         return anchorPoint.Value;
                     else
                         return bars != null ? bars.OpenTimes[0] : DateTime.MinValue;
-
-                case VwapResetPeriod.Never:
-                    return bars != null ? bars.OpenTimes[0] : DateTime.MinValue;
 
                 default:
                     return time.Date;

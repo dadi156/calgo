@@ -23,14 +23,6 @@ namespace cAlgo.Indicators
         private readonly IndicatorDataSeries _fiboLevel236Series;
         private readonly IndicatorDataSeries _fiboLevel114Series;
         private VwapBandType _bandType;
-        
-        // Individual level visibility flags
-        private bool _showFibo114;
-        private bool _showFibo236;
-        private bool _showFibo382;
-        private bool _showFibo628;
-        private bool _showFibo764;
-        private bool _showFibo886;
 
         // Group visibility flags
         private bool _showUpperBand;
@@ -61,12 +53,6 @@ namespace cAlgo.Indicators
             IndicatorDataSeries fiboLevel236Series,
             IndicatorDataSeries fiboLevel114Series,
             VwapBandType bandType,
-            bool showFibo114,
-            bool showFibo236,
-            bool showFibo382,
-            bool showFibo628,
-            bool showFibo764,
-            bool showFibo886,
             bool showUpperBand,
             bool showLowerBand)
         {
@@ -82,29 +68,19 @@ namespace cAlgo.Indicators
             _fiboLevel236Series = fiboLevel236Series;
             _fiboLevel114Series = fiboLevel114Series;
             _bandType = bandType;
-            
-            // Individual level settings
-            _showFibo114 = showFibo114;
-            _showFibo236 = showFibo236;
-            _showFibo382 = showFibo382;
-            _showFibo628 = showFibo628;
-            _showFibo764 = showFibo764;
-            _showFibo886 = showFibo886;
-            
+
             // Group settings
             _showUpperBand = showUpperBand;
             _showLowerBand = showLowerBand;
         }
 
         /// <summary>
-        /// Helper method to determine if a line should be visible
-        /// Combines individual level setting with group setting
+        /// Helper method to determine if a level should be visible
+        /// based on its group (upper or lower) visibility setting
         /// </summary>
-        private bool ShouldShowLevel(bool individualSetting, bool isUpperLine)
+        private bool ShouldShowLevel(bool isUpperLine)
         {
-            // Combine individual setting with group setting using AND logic
-            bool groupSetting = isUpperLine ? _showUpperBand : _showLowerBand;
-            return individualSetting && groupSetting;
+            return isUpperLine ? _showUpperBand : _showLowerBand;
         }
 
         /// <summary>
@@ -122,9 +98,12 @@ namespace cAlgo.Indicators
             double fiboLevel236,
             double fiboLevel114)
         {
-            // Don't update series when NaN values are provided
+            // NaN VWAP means no output for this bar: clear any stale values
             if (double.IsNaN(vwap))
+            {
+                ClearSeries(index);
                 return;
+            }
 
             _vwapSeries[index] = vwap;
 
@@ -133,15 +112,15 @@ namespace cAlgo.Indicators
                 // Main bounds controlled by group visibility
                 _upperBandSeries[index] = _showUpperBand ? upperBand : double.NaN;
                 _lowerBandSeries[index] = _showLowerBand ? lowerBand : double.NaN;
-                
-                // Update Fibonacci levels using combined visibility logic
-                _fiboLevel886Series[index] = ShouldShowLevel(_showFibo886, true) ? fiboLevel886 : double.NaN;
-                _fiboLevel764Series[index] = ShouldShowLevel(_showFibo764, true) ? fiboLevel764 : double.NaN;
-                _fiboLevel628Series[index] = ShouldShowLevel(_showFibo628, true) ? fiboLevel628 : double.NaN;
-                
-                _fiboLevel382Series[index] = ShouldShowLevel(_showFibo382, false) ? fiboLevel382 : double.NaN;
-                _fiboLevel236Series[index] = ShouldShowLevel(_showFibo236, false) ? fiboLevel236 : double.NaN;
-                _fiboLevel114Series[index] = ShouldShowLevel(_showFibo114, false) ? fiboLevel114 : double.NaN;
+
+                // Update Fibonacci levels based on group visibility
+                _fiboLevel886Series[index] = ShouldShowLevel(true) ? fiboLevel886 : double.NaN;
+                _fiboLevel764Series[index] = ShouldShowLevel(true) ? fiboLevel764 : double.NaN;
+                _fiboLevel628Series[index] = ShouldShowLevel(true) ? fiboLevel628 : double.NaN;
+
+                _fiboLevel382Series[index] = ShouldShowLevel(false) ? fiboLevel382 : double.NaN;
+                _fiboLevel236Series[index] = ShouldShowLevel(false) ? fiboLevel236 : double.NaN;
+                _fiboLevel114Series[index] = ShouldShowLevel(false) ? fiboLevel114 : double.NaN;
             }
             else
             {
@@ -155,6 +134,22 @@ namespace cAlgo.Indicators
                 _fiboLevel236Series[index] = double.NaN;
                 _fiboLevel114Series[index] = double.NaN;
             }
+        }
+
+        /// <summary>
+        /// Write NaN to all output series at the given index
+        /// </summary>
+        public void ClearSeries(int index)
+        {
+            _vwapSeries[index] = double.NaN;
+            _upperBandSeries[index] = double.NaN;
+            _lowerBandSeries[index] = double.NaN;
+            _fiboLevel886Series[index] = double.NaN;
+            _fiboLevel764Series[index] = double.NaN;
+            _fiboLevel628Series[index] = double.NaN;
+            _fiboLevel382Series[index] = double.NaN;
+            _fiboLevel236Series[index] = double.NaN;
+            _fiboLevel114Series[index] = double.NaN;
         }
 
         /// <summary>
@@ -174,15 +169,15 @@ namespace cAlgo.Indicators
                         // Main bounds controlled by group visibility
                         _upperBandSeries[index] = _showUpperBand ? _upperBandSeries[index - 1] : double.NaN;
                         _lowerBandSeries[index] = _showLowerBand ? _lowerBandSeries[index - 1] : double.NaN;
-                        
-                        // Copy Fibonacci levels using combined visibility logic
-                        _fiboLevel886Series[index] = ShouldShowLevel(_showFibo886, true) ? _fiboLevel886Series[index - 1] : double.NaN;
-                        _fiboLevel764Series[index] = ShouldShowLevel(_showFibo764, true) ? _fiboLevel764Series[index - 1] : double.NaN;
-                        _fiboLevel628Series[index] = ShouldShowLevel(_showFibo628, true) ? _fiboLevel628Series[index - 1] : double.NaN;
-                        
-                        _fiboLevel382Series[index] = ShouldShowLevel(_showFibo382, false) ? _fiboLevel382Series[index - 1] : double.NaN;
-                        _fiboLevel236Series[index] = ShouldShowLevel(_showFibo236, false) ? _fiboLevel236Series[index - 1] : double.NaN;
-                        _fiboLevel114Series[index] = ShouldShowLevel(_showFibo114, false) ? _fiboLevel114Series[index - 1] : double.NaN;
+
+                        // Copy Fibonacci levels based on group visibility
+                        _fiboLevel886Series[index] = ShouldShowLevel(true) ? _fiboLevel886Series[index - 1] : double.NaN;
+                        _fiboLevel764Series[index] = ShouldShowLevel(true) ? _fiboLevel764Series[index - 1] : double.NaN;
+                        _fiboLevel628Series[index] = ShouldShowLevel(true) ? _fiboLevel628Series[index - 1] : double.NaN;
+
+                        _fiboLevel382Series[index] = ShouldShowLevel(false) ? _fiboLevel382Series[index - 1] : double.NaN;
+                        _fiboLevel236Series[index] = ShouldShowLevel(false) ? _fiboLevel236Series[index - 1] : double.NaN;
+                        _fiboLevel114Series[index] = ShouldShowLevel(false) ? _fiboLevel114Series[index - 1] : double.NaN;
                     }
                     else
                     {
@@ -229,37 +224,23 @@ namespace cAlgo.Indicators
                 }
             }
         }
-        
+
         /// <summary>
         /// Update Fibonacci level visibility settings
         /// </summary>
         public void UpdateFiboLevelVisibility(
-            bool showFibo114,
-            bool showFibo236,
-            bool showFibo382,
-            bool showFibo628,
-            bool showFibo764,
-            bool showFibo886,
             bool showUpperBand,
             bool showLowerBand)
         {
-            // Update individual visibility flags
-            _showFibo114 = showFibo114;
-            _showFibo236 = showFibo236;
-            _showFibo382 = showFibo382;
-            _showFibo628 = showFibo628;
-            _showFibo764 = showFibo764;
-            _showFibo886 = showFibo886;
-            
             // Update group visibility flags
             _showUpperBand = showUpperBand;
             _showLowerBand = showLowerBand;
-            
+
             // Only update recent bars for better performance
             int visibleBarsCount = DEFAULT_VISIBLE_BARS;
             int startIndex = Math.Max(0, _bars.Count - visibleBarsCount - UPDATE_BUFFER);
             int endIndex = _bars.Count - 1;
-            
+
             // Update visible bars with new visibility settings
             for (int i = startIndex; i <= endIndex; i++)
             {
@@ -269,15 +250,15 @@ namespace cAlgo.Indicators
                     // Apply group visibility to main bounds
                     if (!_showUpperBand) _upperBandSeries[i] = double.NaN;
                     if (!_showLowerBand) _lowerBandSeries[i] = double.NaN;
-                    
-                    // Apply combined visibility settings (individual AND group)
-                    if (!ShouldShowLevel(_showFibo886, true)) _fiboLevel886Series[i] = double.NaN;
-                    if (!ShouldShowLevel(_showFibo764, true)) _fiboLevel764Series[i] = double.NaN;
-                    if (!ShouldShowLevel(_showFibo628, true)) _fiboLevel628Series[i] = double.NaN;
-                    
-                    if (!ShouldShowLevel(_showFibo382, false)) _fiboLevel382Series[i] = double.NaN;
-                    if (!ShouldShowLevel(_showFibo236, false)) _fiboLevel236Series[i] = double.NaN;
-                    if (!ShouldShowLevel(_showFibo114, false)) _fiboLevel114Series[i] = double.NaN;
+
+                    // Apply group visibility to Fibonacci levels
+                    if (!ShouldShowLevel(true)) _fiboLevel886Series[i] = double.NaN;
+                    if (!ShouldShowLevel(true)) _fiboLevel764Series[i] = double.NaN;
+                    if (!ShouldShowLevel(true)) _fiboLevel628Series[i] = double.NaN;
+
+                    if (!ShouldShowLevel(false)) _fiboLevel382Series[i] = double.NaN;
+                    if (!ShouldShowLevel(false)) _fiboLevel236Series[i] = double.NaN;
+                    if (!ShouldShowLevel(false)) _fiboLevel114Series[i] = double.NaN;
                 }
             }
         }
@@ -332,15 +313,15 @@ namespace cAlgo.Indicators
                         // Apply group visibility to main bounds
                         if (!_showUpperBand) _upperBandSeries[i] = double.NaN;
                         if (!_showLowerBand) _lowerBandSeries[i] = double.NaN;
-                        
-                        // Apply combined visibility settings for each level
-                        if (!ShouldShowLevel(_showFibo886, true)) _fiboLevel886Series[i] = double.NaN;
-                        if (!ShouldShowLevel(_showFibo764, true)) _fiboLevel764Series[i] = double.NaN;
-                        if (!ShouldShowLevel(_showFibo628, true)) _fiboLevel628Series[i] = double.NaN;
-                        
-                        if (!ShouldShowLevel(_showFibo382, false)) _fiboLevel382Series[i] = double.NaN;
-                        if (!ShouldShowLevel(_showFibo236, false)) _fiboLevel236Series[i] = double.NaN;
-                        if (!ShouldShowLevel(_showFibo114, false)) _fiboLevel114Series[i] = double.NaN;
+
+                        // Apply group visibility to Fibonacci levels
+                        if (!ShouldShowLevel(true)) _fiboLevel886Series[i] = double.NaN;
+                        if (!ShouldShowLevel(true)) _fiboLevel764Series[i] = double.NaN;
+                        if (!ShouldShowLevel(true)) _fiboLevel628Series[i] = double.NaN;
+
+                        if (!ShouldShowLevel(false)) _fiboLevel382Series[i] = double.NaN;
+                        if (!ShouldShowLevel(false)) _fiboLevel236Series[i] = double.NaN;
+                        if (!ShouldShowLevel(false)) _fiboLevel114Series[i] = double.NaN;
                     }
                 }
             }

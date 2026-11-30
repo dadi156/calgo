@@ -18,6 +18,7 @@ namespace cAlgo.Indicators
         private VwapBandType _previousBandType;
         private int _pivotDepth;
         private DateTime? _anchorPoint;
+        private DateTime? _anchorEnd;
         private double _stdDevMultiplier;
 
         // Band calculators
@@ -33,11 +34,8 @@ namespace cAlgo.Indicators
         private int _lastProcessedIndex = -1;
         private DateTime _lastResetTime;
 
-        // Period tracking cache
-        private DateTime _currentBarDate;
-        private int _currentBarYear;
-        private int _currentBarMonth;
-        private int _currentBarWeek;
+        // Period tracking
+        private readonly PeriodResolver _resolver;
         private bool _needsReset = false;
 
         // Lazy calculation state and caching
@@ -179,23 +177,27 @@ namespace cAlgo.Indicators
             int pivotDepth,
             bool showUpperBand,
             bool showLowerBand,
-            DateTime? anchorPoint = null)
+            PeriodResolver resolver,
+            DateTime? anchorPoint = null,
+            DateTime? anchorEnd = null)
         {
             _bars = bars;
             _source = source;
+            _resolver = resolver;
             _resetPeriod = resetPeriod;
             _bandType = bandType;
             _previousBandType = bandType;
             _pivotDepth = Math.Max(1, Math.Min(3, pivotDepth)); // Constrain between 1-3
             _anchorPoint = anchorPoint;
+            _anchorEnd = anchorEnd;
             _stdDevMultiplier = stdDevMultiplier;
             _showUpperBand = showUpperBand;
             _showLowerBand = showLowerBand;
 
             // Initialize band calculators - create once and reuse
             _standardDeviationCalculator = new StandardDeviationBandCalculator(stdDevMultiplier);
-            _highLowBandCalculator = new HighLowBandCalculator(bars, resetPeriod, anchorPoint);
-            _fibonacciPivotCalculator = new FibonacciPivotBandCalculator(bars, resetPeriod, _pivotDepth, anchorPoint);
+            _highLowBandCalculator = new HighLowBandCalculator(bars, resolver, resetPeriod, anchorPoint);
+            _fibonacciPivotCalculator = new FibonacciPivotBandCalculator(bars, resolver, resetPeriod, _pivotDepth, anchorPoint);
             _emptyCalculator = new EmptyBandCalculator(); // For when both groups are disabled
 
             // Set active calculator based on selected method
@@ -205,23 +207,6 @@ namespace cAlgo.Indicators
             _cumulativePriceVolume = 0;
             _cumulativeVolume = 0;
             _lastResetTime = GetResetTime(_bars.OpenTimes[0]);
-
-            // Initialize period tracking cache
-            if (_bars.Count > 0)
-            {
-                UpdatePeriodCache(_bars.OpenTimes[0]);
-            }
-        }
-
-        /// <summary>
-        /// Updates the cached period values for a given datetime
-        /// </summary>
-        private void UpdatePeriodCache(DateTime time)
-        {
-            _currentBarDate = time.Date;
-            _currentBarYear = time.Year;
-            _currentBarMonth = time.Month;
-            _currentBarWeek = PeriodUtility.GetCachedISOWeekNumber(time);
         }
 
         /// <summary>
@@ -229,25 +214,7 @@ namespace cAlgo.Indicators
         /// </summary>
         private bool CheckPeriodReset(DateTime currentTime)
         {
-            switch (_resetPeriod)
-            {
-                case VwapResetPeriod.Daily:
-                    return currentTime.Date != _currentBarDate;
-
-                case VwapResetPeriod.Weekly:
-                    int currentWeek = PeriodUtility.GetCachedISOWeekNumber(currentTime);
-                    return currentWeek != _currentBarWeek || currentTime.Year != _currentBarYear;
-
-                case VwapResetPeriod.Monthly:
-                    return currentTime.Month != _currentBarMonth || currentTime.Year != _currentBarYear;
-
-                case VwapResetPeriod.Yearly:
-                    return currentTime.Year != _currentBarYear;
-
-                // For more complex cases, use the full calculation
-                default:
-                    return PeriodUtility.IsDifferentPeriod(currentTime, _lastResetTime, _resetPeriod, _anchorPoint, _bars);
-            }
+            return _resolver.IsDifferentPeriod(currentTime, _lastResetTime);
         }
 
         /// <summary>
@@ -270,22 +237,43 @@ namespace cAlgo.Indicators
         private bool _showUpperBand;
         private bool _showLowerBand;
 
+        // True when the last processed bar has no output (before anchor or outside session)
+        private bool _isOutOfRange;
+        public bool IsOutOfRange
+        {
+            get { return _isOutOfRange; }
+        }
+
+        // True when the last processed bar is the first bar of a new period (calculations were reset)
+        private bool _isPeriodStart;
+        public bool IsPeriodStart
+        {
+            get { return _isPeriodStart; }
+        }
+
         /// <summary>
         /// Process a single bar at the specified index
         /// </summary>
         public void ProcessBar(int index)
         {
+            _isPeriodStart = false;
+
             // Check if we've already processed this bar (optimization)
             if (index <= _lastCalculatedIndex && index != 0)
                 return;
 
             DateTime currentBarTime = _bars.OpenTimes[index];
+            _isOutOfRange = false;
 
-            // Skip bars before anchor point when in anchor point mode
-            if (_resetPeriod == VwapResetPeriod.AnchorPoint &&
-                _anchorPoint.HasValue &&
-                currentBarTime < _anchorPoint.Value)
+            // Skip bars before the anchor start (and after the anchor end in Dual mode)
+            // when in anchor point mode, and bars outside the session range in session mode
+            if ((_resetPeriod == VwapResetPeriod.AnchorPoint &&
+                 ((_anchorPoint.HasValue && currentBarTime < _anchorPoint.Value) ||
+                  (_anchorEnd.HasValue && currentBarTime > _anchorEnd.Value))) ||
+                !_resolver.IsInSession(currentBarTime))
             {
+                _isOutOfRange = true;
+
                 // Use double.NaN to prevent drawing lines
                 _cachedVwap = double.NaN;
                 _cachedUpperBand = double.NaN;
@@ -308,9 +296,7 @@ namespace cAlgo.Indicators
             {
                 ResetCalculations();
                 _lastResetTime = GetResetTime(currentBarTime);
-
-                // Update the period cache with the new period
-                UpdatePeriodCache(currentBarTime);
+                _isPeriodStart = true;
             }
 
             double price = _source[index];
@@ -406,7 +392,7 @@ namespace cAlgo.Indicators
 
         private DateTime GetResetTime(DateTime time)
         {
-            return PeriodUtility.GetPeriodStartTime(time, _resetPeriod, _anchorPoint, _bars);
+            return _resolver.GetPeriodStartTime(time);
         }
 
         private void ResetCalculations()
@@ -430,7 +416,7 @@ namespace cAlgo.Indicators
             {
                 return _emptyCalculator;
             }
-            
+
             switch (bandType)
             {
                 case VwapBandType.StandardDeviation:
@@ -451,7 +437,8 @@ namespace cAlgo.Indicators
             int pivotDepth,
             bool showUpperBand,
             bool showLowerBand,
-            DateTime? anchorPoint = null)
+            DateTime? anchorPoint = null,
+            DateTime? anchorEnd = null)
         {
             // Save old values to check if they changed
             bool resetPeriodChanged = _resetPeriod != resetPeriod;
@@ -462,6 +449,8 @@ namespace cAlgo.Indicators
                 (_anchorPoint.HasValue != anchorPoint.HasValue) ||
                 (_anchorPoint.HasValue && anchorPoint.HasValue && _anchorPoint.Value != anchorPoint.Value);
 
+            bool anchorEndChanged = _anchorEnd != anchorEnd;
+
             // Update values
             _resetPeriod = resetPeriod;
             _previousBandType = _bandType;
@@ -470,13 +459,17 @@ namespace cAlgo.Indicators
             _showUpperBand = showUpperBand;
             _showLowerBand = showLowerBand;
             _anchorPoint = anchorPoint;
+            _anchorEnd = anchorEnd;
+
+            // Resolver must be updated before the calculators
+            _resolver.UpdateParameters(resetPeriod, anchorPoint);
 
             // Update parameters for all calculators that need period info
             _highLowBandCalculator.UpdateParameters(resetPeriod, pivotDepth, anchorPoint);
             _fibonacciPivotCalculator.UpdateParameters(resetPeriod, pivotDepth, anchorPoint);
 
             // If period parameters changed, we need to reset the VWAP calculation too
-            if (resetPeriodChanged || anchorPointChanged)
+            if (resetPeriodChanged || anchorPointChanged || anchorEndChanged)
             {
                 // Reset calculation state
                 _cumulativePriceVolume = 0;
@@ -485,12 +478,6 @@ namespace cAlgo.Indicators
 
                 // Mark that a reset is needed on the next calculation
                 _needsReset = true;
-
-                // Update period cache
-                if (_bars.Count > 0)
-                {
-                    UpdatePeriodCache(_bars.OpenTimes[0]);
-                }
 
                 // Mark values as dirty
                 _isVwapDirty = true;
@@ -524,7 +511,6 @@ namespace cAlgo.Indicators
             if (_bars.Count > 0)
             {
                 _lastResetTime = GetResetTime(_bars.OpenTimes[0]);
-                UpdatePeriodCache(_bars.OpenTimes[0]);
             }
 
             // Mark values as dirty

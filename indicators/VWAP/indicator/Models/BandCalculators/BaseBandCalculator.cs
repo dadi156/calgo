@@ -10,6 +10,7 @@ namespace cAlgo.Indicators
     public abstract class BaseBandCalculator : IBandCalculator
     {
         protected readonly Bars Bars;
+        protected readonly PeriodResolver Resolver;
         protected VwapResetPeriod ResetPeriod;
         protected DateTime? AnchorPoint;
         
@@ -20,14 +21,15 @@ namespace cAlgo.Indicators
         protected DateTime CurrentPeriodStart;
         protected bool HasCompletedOnePeriod;
         
-        protected BaseBandCalculator(Bars bars, VwapResetPeriod resetPeriod, DateTime? anchorPoint = null)
+        protected BaseBandCalculator(Bars bars, PeriodResolver resolver, VwapResetPeriod resetPeriod, DateTime? anchorPoint = null)
         {
             Bars = bars;
+            Resolver = resolver;
             ResetPeriod = resetPeriod;
             AnchorPoint = anchorPoint;
             
             // Initialize period tracking
-            CurrentPeriodStart = PeriodUtility.GetPeriodStartTime(bars.OpenTimes[0], resetPeriod, anchorPoint, bars);
+            CurrentPeriodStart = Resolver.GetPeriodStartTime(bars.OpenTimes[0]);
             HasCompletedOnePeriod = false;
             CurrentVwap = 0;
         }
@@ -41,7 +43,7 @@ namespace cAlgo.Indicators
             CurrentVwap = vwap;
             
             DateTime currentBarTime = Bars.OpenTimes[index];
-            bool isNewPeriod = PeriodUtility.IsDifferentPeriod(currentBarTime, CurrentPeriodStart, ResetPeriod, AnchorPoint, Bars);
+            bool isNewPeriod = Resolver.IsDifferentPeriod(currentBarTime, CurrentPeriodStart);
             
             if (isNewPeriod)
             {
@@ -49,7 +51,7 @@ namespace cAlgo.Indicators
                 OnPeriodChange(index);
                 
                 // Update current period start time
-                CurrentPeriodStart = PeriodUtility.GetPeriodStartTime(currentBarTime, ResetPeriod, AnchorPoint, Bars);
+                CurrentPeriodStart = Resolver.GetPeriodStartTime(currentBarTime);
             }
             
             // Process the current bar
@@ -77,7 +79,7 @@ namespace cAlgo.Indicators
                 // Initialize period tracking with new parameters
                 if (Bars.Count > 0)
                 {
-                    CurrentPeriodStart = PeriodUtility.GetPeriodStartTime(Bars.OpenTimes[0], resetPeriod, anchorPoint, Bars);
+                    CurrentPeriodStart = Resolver.GetPeriodStartTime(Bars.OpenTimes[0]);
                 }
             }
         }

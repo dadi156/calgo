@@ -24,8 +24,8 @@ namespace cAlgo.Indicators
         // Calculated band width based on previous period data
         private double _calculatedBandWidth;
         
-        public FibonacciPivotBandCalculator(Bars bars, VwapResetPeriod resetPeriod, int pivotDepth, DateTime? anchorPoint = null)
-            : base(bars, resetPeriod, anchorPoint)
+        public FibonacciPivotBandCalculator(Bars bars, PeriodResolver resolver, VwapResetPeriod resetPeriod, int pivotDepth, DateTime? anchorPoint = null)
+            : base(bars, resolver, resetPeriod, anchorPoint)
         {
             _pivotDepth = Math.Max(1, Math.Min(3, pivotDepth)); // Constrain between 1-3
             
