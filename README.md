@@ -12,7 +12,7 @@ All indicators are provided as-is and intended for learning, experimentation, an
 
 ### Structure / Levels
 - [Fair Value Gap](https://github.com/dadi156/calgo/blob/main/algos/Fair%20Value%20Gap.algo)  
-- [Pivot Points](https://github.com/dadi156/calgo/tree/main/indicators/Pivot%20Points)
+- [Pivot Points](https://github.com/dadi156/calgo/blob/main/algos/Pivot%20Points.algo)
 - [Round Numbers](https://github.com/dadi156/calgo/tree/main/indicators/Round%20Numbers)
 
 ### Volume
