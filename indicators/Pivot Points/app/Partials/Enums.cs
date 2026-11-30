@@ -1,18 +1,9 @@
 namespace cAlgo.Indicators
 {
-    public enum FillPattern
+    public enum LabelDisplayMode
     {
         None,
-        Odd,
-        Even
-    }
-
-    public enum PanelPosition
-    {
-        None,
-        TopLeft,
-        TopRight,
-        BottomLeft,
-        BottomRight
+        LabelOnly,
+        LabelWithPrice
     }
 }

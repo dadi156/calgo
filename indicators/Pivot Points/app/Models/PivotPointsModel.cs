@@ -171,31 +171,34 @@ namespace cAlgo.Indicators
 
         private string GetTimeframePeriodName(DateTime time, TimeSpan timeSpan)
         {
+            // Convert to local time for label display only — period boundaries stay in UTC
+            DateTime localTime = TimeZoneInfo.ConvertTimeFromUtc(time, TimeZoneInfo.Local);
+
             // Determine the appropriate format based on the time span
             if (timeSpan.TotalDays >= 28)
             {
                 // Monthly
-                return time.ToString("MMMM yyyy").ToUpper();
+                return localTime.ToString("MMMM yyyy").ToUpper();
             }
             else if (timeSpan.TotalDays >= 7)
             {
                 // Weekly
-                return $"W{GetWeekNumber(time)} {time.Year}";
+                return $"W{GetWeekNumber(localTime)} {localTime.Year}";
             }
             else if (timeSpan.TotalDays >= 1)
             {
                 // Daily
-                return time.ToString("dd/MM");
+                return localTime.ToString("dd/MM");
             }
             else if (timeSpan.TotalHours >= 1)
             {
                 // Hourly
-                return time.ToString("HH:mm dd/MM");
+                return localTime.ToString("HH:mm dd/MM");
             }
             else
             {
                 // Minutes
-                return time.ToString("HH:mm:ss dd/MM");
+                return localTime.ToString("HH:mm:ss dd/MM");
             }
         }
 
@@ -206,27 +209,6 @@ namespace cAlgo.Indicators
             var dateTimeFormat = culture.DateTimeFormat;
 
             return calendar.GetWeekOfYear(time, dateTimeFormat.CalendarWeekRule, dateTimeFormat.FirstDayOfWeek);
-        }
-
-        /// <summary>
-        /// Gets the period for metrics calculation based on offset
-        /// </summary>
-        /// <param name="offset">Offset from most recent period (0 = most recent, -1 = one back, etc.)</param>
-        public PeriodPivotPointsModel GetPeriodForMetrics(int offset)
-        {
-            if (_pivotData == null || _pivotData.Count == 0)
-                return null;
-
-            // Offset is negative, so we convert it to positive index from the end
-            int index = _pivotData.Count - 1 + offset;
-
-            // Ensure index is valid
-            if (index < 0 || index >= _pivotData.Count)
-                return null;
-
-            return _pivotData
-                .OrderBy(p => p.StartTime)
-                .ElementAtOrDefault(index);
         }
 
         #endregion

@@ -11,7 +11,7 @@ namespace cAlgo.Indicators
     {
         private Chart _chart;
         private Dictionary<string, ChartObject> _pivotLines;
-        private bool _showPriceInLabels = true;
+        private LabelDisplayMode _labelDisplayMode = LabelDisplayMode.LabelWithPrice;
 
         // Colors for pivot lines
         private Color _pivotColor = Color.Yellow;
@@ -56,11 +56,14 @@ namespace cAlgo.Indicators
             }
 
             // Add a period label if needed
-            var periodLabel = _chart.DrawText($"Period_{periodName}", periodName, startTime, pivotData.PivotLevel, _pivotColor);
-            periodLabel.HorizontalAlignment = HorizontalAlignment.Left;
-            periodLabel.VerticalAlignment = VerticalAlignment.Bottom;
-            periodLabel.FontSize = 10;
-            _pivotLines[$"Period_{periodName}"] = periodLabel;
+            if (_labelDisplayMode != LabelDisplayMode.None)
+            {
+                var periodLabel = _chart.DrawText($"Period_{periodName}", periodName, startTime, pivotData.PivotLevel, _pivotColor);
+                periodLabel.HorizontalAlignment = HorizontalAlignment.Left;
+                periodLabel.VerticalAlignment = VerticalAlignment.Bottom;
+                periodLabel.FontSize = 10;
+                _pivotLines[$"Period_{periodName}"] = periodLabel;
+            }
         }
 
         private void DrawPivotLine(string name, string label, double price, Color color, DateTime startTime, DateTime endTime)
@@ -78,13 +81,16 @@ namespace cAlgo.Indicators
             _pivotLines[lineName] = line;
 
             // Add a label for the pivot line with price
-            var labelName = $"{lineName}_Label";
-            string labelText = _showPriceInLabels ? $"{label}: {price:F5}" : label;
-            var textLabel = _chart.DrawText(labelName, labelText, startTime, price, color);
-            textLabel.HorizontalAlignment = HorizontalAlignment.Left;
-            textLabel.VerticalAlignment = VerticalAlignment.Center;
-            textLabel.FontSize = 10;
-            _pivotLines[labelName] = textLabel;
+            if (_labelDisplayMode != LabelDisplayMode.None)
+            {
+                var labelName = $"{lineName}_Label";
+                string labelText = _labelDisplayMode == LabelDisplayMode.LabelWithPrice ? $"{label}: {price:F5}" : label;
+                var textLabel = _chart.DrawText(labelName, labelText, startTime, price, color);
+                textLabel.HorizontalAlignment = HorizontalAlignment.Left;
+                textLabel.VerticalAlignment = VerticalAlignment.Center;
+                textLabel.FontSize = 10;
+                _pivotLines[labelName] = textLabel;
+            }
         }
 
         private void DrawResistanceLine(string name, string label, double price, Color color, DateTime startTime, DateTime endTime)
@@ -98,13 +104,16 @@ namespace cAlgo.Indicators
             _pivotLines[lineName] = line;
 
             // Add a label to identify the level with price
-            var labelName = $"{lineName}_Label";
-            string labelText = _showPriceInLabels ? $"{label}: {price:F5}" : label;
-            var textLabel = _chart.DrawText(labelName, labelText, startTime, price, color);
-            textLabel.HorizontalAlignment = HorizontalAlignment.Left;
-            textLabel.VerticalAlignment = VerticalAlignment.Center;
-            textLabel.FontSize = 10;
-            _pivotLines[labelName] = textLabel;
+            if (_labelDisplayMode != LabelDisplayMode.None)
+            {
+                var labelName = $"{lineName}_Label";
+                string labelText = _labelDisplayMode == LabelDisplayMode.LabelWithPrice ? $"{label}: {price:F5}" : label;
+                var textLabel = _chart.DrawText(labelName, labelText, startTime, price, color);
+                textLabel.HorizontalAlignment = HorizontalAlignment.Left;
+                textLabel.VerticalAlignment = VerticalAlignment.Center;
+                textLabel.FontSize = 10;
+                _pivotLines[labelName] = textLabel;
+            }
         }
 
         private void DrawSupportLine(string name, string label, double price, Color color, DateTime startTime, DateTime endTime)
@@ -118,13 +127,16 @@ namespace cAlgo.Indicators
             _pivotLines[lineName] = line;
 
             // Add a label to identify the level with price
-            var labelName = $"{lineName}_Label";
-            string labelText = _showPriceInLabels ? $"{label}: {price:F5}" : label;
-            var textLabel = _chart.DrawText(labelName, labelText, startTime, price, color);
-            textLabel.HorizontalAlignment = HorizontalAlignment.Left;
-            textLabel.VerticalAlignment = VerticalAlignment.Center;
-            textLabel.FontSize = 10;
-            _pivotLines[labelName] = textLabel;
+            if (_labelDisplayMode != LabelDisplayMode.None)
+            {
+                var labelName = $"{lineName}_Label";
+                string labelText = _labelDisplayMode == LabelDisplayMode.LabelWithPrice ? $"{label}: {price:F5}" : label;
+                var textLabel = _chart.DrawText(labelName, labelText, startTime, price, color);
+                textLabel.HorizontalAlignment = HorizontalAlignment.Left;
+                textLabel.VerticalAlignment = VerticalAlignment.Center;
+                textLabel.FontSize = 10;
+                _pivotLines[labelName] = textLabel;
+            }
         }
 
         /// <summary>
@@ -145,12 +157,12 @@ namespace cAlgo.Indicators
         /// <summary>
         /// Sets the colors for pivot lines
         /// </summary>
-        public void SetColors(Color pivotColor, Color resistanceColor, Color supportColor, bool showPrice)
+        public void SetColors(Color pivotColor, Color resistanceColor, Color supportColor, LabelDisplayMode labelDisplayMode)
         {
             _pivotColor = pivotColor;
             _resistanceColor = resistanceColor;
             _supportColor = supportColor;
-            _showPriceInLabels = showPrice;
+            _labelDisplayMode = labelDisplayMode;
         }
 
 
